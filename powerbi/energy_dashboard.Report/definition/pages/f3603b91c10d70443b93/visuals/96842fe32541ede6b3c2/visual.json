@@ -1,0 +1,80 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "name": "96842fe32541ede6b3c2",
+  "position": {
+    "x": 21.2807881773399,
+    "y": 684.97536945812806,
+    "z": 2000,
+    "height": 301.92118226600985,
+    "width": 949.655172413793,
+    "tabOrder": 2000
+  },
+  "visual": {
+    "visualType": "cardVisual",
+    "query": {
+      "queryState": {
+        "Data": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_consommation"
+                    }
+                  },
+                  "Property": "Énergie consommée (TWh)"
+                }
+              },
+              "queryRef": "fct_consommation.Énergie consommée (TWh)",
+              "nativeQueryRef": "Énergie consommée (TWh)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_consommation"
+                    }
+                  },
+                  "Property": "Puissance moyenne (MW)"
+                }
+              },
+              "queryRef": "fct_consommation.Puissance moyenne (MW)",
+              "nativeQueryRef": "Puissance moyenne (MW)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_consommation"
+                    }
+                  },
+                  "Property": "Puissance maximale (MW)"
+                }
+              },
+              "queryRef": "fct_consommation.Puissance maximale (MW)",
+              "nativeQueryRef": "Puissance maximale (MW)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_consommation"
+                    }
+                  },
+                  "Property": "Puissance minimale (MW)"
+                }
+              },
+              "queryRef": "fct_consommation.Puissance minimale (MW)",
+              "nativeQueryRef": "Puissance minimale (MW)"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

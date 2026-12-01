@@ -14,6 +14,10 @@ models:
               arguments:
                 to: ref('dim_date')
                 field: date
+      - name: tranche_horaire
+        description: "Tranche d'une heure, heure de Paris : 0 pour 0 h à 1 h, …, 23 pour 23 h à minuit."
+        data_tests:
+          - not_null
       - name: consommation_mwh
         description: "Énergie consommée sur l'intervalle : puissance (MW) × durée (h)."
         data_tests:

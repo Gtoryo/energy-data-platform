@@ -1,0 +1,52 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "name": "a40e4b5e2e07d1cff8c5",
+  "position": {
+    "x": 10.64039408866995,
+    "y": 579.90147783251234,
+    "z": 2000,
+    "height": 277.98029556650243,
+    "width": 397.6847290640394,
+    "tabOrder": 2000
+  },
+  "visual": {
+    "visualType": "cardVisual",
+    "query": {
+      "queryState": {
+        "Data": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_consommation"
+                    }
+                  },
+                  "Property": "Écart absolu J-1 (MW)"
+                }
+              },
+              "queryRef": "fct_consommation.Écart absolu J-1 (MW)",
+              "nativeQueryRef": "Écart absolu J-1 (MW)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_consommation"
+                    }
+                  },
+                  "Property": "Écart relatif J-1"
+                }
+              },
+              "queryRef": "fct_consommation.Écart relatif J-1",
+              "nativeQueryRef": "Écart relatif J-1"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  }
+}
