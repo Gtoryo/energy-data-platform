@@ -206,6 +206,15 @@ table fct_consommation
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
+	column tranche_horaire
+		dataType: int64
+		formatString: 0
+		lineageTag: 9d147a5e-2cac-4c22-bf8e-17dac906502c
+		summarizeBy: sum
+		sourceColumn: tranche_horaire
+
+		annotation SummarizationSetBy = Automatic
+
 	partition fct_consommation = m
 		mode: import
 		source =

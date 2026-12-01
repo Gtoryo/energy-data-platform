@@ -1,0 +1,80 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "name": "a5389f905477a3cd0904",
+  "position": {
+    "x": 10.64039408866995,
+    "y": 289.95073891625617,
+    "z": 1,
+    "height": 337.83251231527095,
+    "width": 895.1231527093596,
+    "tabOrder": 1
+  },
+  "visual": {
+    "visualType": "cardVisual",
+    "query": {
+      "queryState": {
+        "Data": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_production"
+                    }
+                  },
+                  "Property": "Production (TWh)"
+                }
+              },
+              "queryRef": "fct_production.Production (TWh)",
+              "nativeQueryRef": "Production (TWh)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_production"
+                    }
+                  },
+                  "Property": "Part du nucléaire"
+                }
+              },
+              "queryRef": "fct_production.Part du nucléaire",
+              "nativeQueryRef": "Part du nucléaire"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_production"
+                    }
+                  },
+                  "Property": "Part des renouvelables"
+                }
+              },
+              "queryRef": "fct_production.Part des renouvelables",
+              "nativeQueryRef": "Part des renouvelables"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_consommation"
+                    }
+                  },
+                  "Property": "Intensité carbone (g/kWh)"
+                }
+              },
+              "queryRef": "fct_consommation.Intensité carbone (g/kWh)",
+              "nativeQueryRef": "Intensité carbone (g/kWh)"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  }
+}
