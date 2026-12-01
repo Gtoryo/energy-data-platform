@@ -1,6 +1,6 @@
 # Architecture de la plateforme
 
-Version 1.3 du 22/11/2026. Ce document décrit l'architecture technique de la plateforme et justifie les choix de conception. Il complète le cahier des charges (`docs/specifications.md`) et l'étude de l'API (`docs/api_study.md`).
+Version 1.4 du 01/12/2026. Ce document décrit l'architecture technique de la plateforme et justifie les choix de conception. Il complète le cahier des charges (`docs/specifications.md`) et l'étude de l'API (`docs/api_study.md`).
 
 ## Vue d'ensemble
 
@@ -12,7 +12,7 @@ La plateforme suit une approche **ELT** : les données sont extraites de la sour
 | Stockage | PostgreSQL | Entrepôt organisé en trois schémas (voir ci-dessous). |
 | Transformation | dbt | Construit les couches staging et analytics à partir de RAW. |
 | Orchestration | Airflow | Planifie et enchaîne les traitements. |
-| Restitution | Power BI | Tableaux de bord. |
+| Restitution | Power BI | Tableau de bord : consommation, production, intensité carbone et prévisions. |
 
 L'entrepôt PostgreSQL comporte un schéma par couche :
 
@@ -20,7 +20,7 @@ L'entrepôt PostgreSQL comporte un schéma par couche :
 - `staging` : données typées, nettoyées et dédoublonnées ;
 - `analytics` : tables prêtes pour l'analyse et Power BI.
 
-À ce jour, la couche RAW, l'extraction et le chargement, les couches staging et analytics ainsi que l'orchestration sont réalisés. L'historique de cinq ans est chargé, et le pipeline s'exécute chaque jour. La restitution reste à construire.
+À ce jour, toutes les étapes sont réalisées : la couche RAW, l'extraction et le chargement, les couches staging et analytics, l'orchestration et la restitution. L'historique de cinq ans est chargé, le pipeline s'exécute chaque jour, et le tableau de bord Power BI présente les indicateurs.
 
 ## Couche RAW
 
@@ -155,13 +155,14 @@ Les tables de faits se relient aux dimensions par la colonne `date` (vers `dim_d
 
 ### Validation
 
-**Tests automatisés : 17 tests dbt**, exécutés par `dbt build` après chaque modèle.
+**Tests automatisés : 18 tests dbt**, exécutés par `dbt build` après chaque modèle.
 
 | Test | Modèles | Ce qui est garanti |
 |---|---|---|
 | `unique`, `not_null` sur `date_heure` | `stg_eco2mix_instants`, `fct_consommation` | Un seul enregistrement par instant (RG04). |
 | `not_null` sur `rang_nature` | `stg_eco2mix` | Toutes les natures reçues sont connues. Une nature nouvelle ou mal orthographiée est signalée. |
 | `not_null` sur `consommation_mwh` et `production_mwh` | tables de faits | Chaque ligne de fait porte son énergie. |
+| `not_null` sur `tranche_horaire` | `fct_consommation` | Chaque instant appartient à une tranche d'une heure, utilisée par le profil horaire de Power BI. |
 | `unique`, `not_null` sur les clés | `dim_date`, `dim_filiere` | Une jointure vers une dimension ne duplique aucun fait. |
 | `relationships` sur `date` et `filiere`, `not_null` sur `filiere` | tables de faits | Chaque fait trouve sa date et sa filière : aucune ligne orpheline dans Power BI. `relationships` ignore les valeurs vides, d'où le `not_null`. |
 | `assert_jours_de_24_heures_au_plus` | `fct_consommation` | Aucun jour ne cumule plus de 24 h de mesures : la durée des intervalles est juste. |
@@ -268,6 +269,8 @@ Essais réalisés le 22/11/2026 :
 
 **Incident du 22/11/2026.** Lors de l'ajout de l'option `--recent`, la déclaration de l'argument `dataset` a été supprimée par erreur. Les 28 tests passaient, car aucun ne vérifiait la ligne de commande. Le soir même, deux exécutions ont échoué : la commande refusait ses arguments (code de sortie 2) à chacune des 3 tentatives, et `dbt_build` n'a pas démarré. Aucun lot n'a été ouvert, et RAW n'a pas été touché. Deux tests de la ligne de commande ont d'abord été écrits et vus en échec, avec le même message qu'Airflow. L'argument a ensuite été rétabli. La dernière exécution a été réparée avec **Clear**.
 
+**Fonctionnement du 22/11 au 01/12/2026.** Les 10 exécutions planifiées ont réussi. Quatre ont démarré en retard, car le poste était éteint ou en veille à 6 h : chacune a été lancée une seule fois, au démarrage suivant. Le 24/11, le poste s'est remis en veille pendant l'exécution, pendant plus de quatre heures. À son réveil, Airflow a déclaré les premières tentatives en échec, faute de signe de vie, puis la nouvelle tentative a réussi, sans alerte.
+
 ### Limites
 
 - **Alerte limitée au journal.** Un échec définitif s'affiche en rouge dans l'interface et écrit une ligne `ALERTE` dans le journal, mais aucune notification n'est envoyée (courriel, messagerie).
@@ -275,3 +278,100 @@ Essais réalisés le 22/11/2026 :
 - **Exécution locale.** Le pipeline ne tourne que lorsque le poste et Docker Desktop sont allumés.
 - **DAG non couverts par pytest.** Une erreur dans un fichier de DAG n'apparaît que dans l'interface d'Airflow. Un test d'import des DAG demanderait d'installer Airflow dans l'environnement de test.
 - **Contrat de données.** Le contrôle des données reçues se limite aux garde-fous du chargement (fenêtre vide, clé typée). Un champ renommé par la source ne ferait pas échouer le pipeline : la mesure correspondante deviendrait vide en staging (risque « évolution du schéma API », §16).
+
+## Restitution (Power BI)
+
+### Rôle
+
+Le rapport `powerbi/energy_dashboard.pbip` présente les indicateurs du cahier des charges (§9 et §14) à partir des quatre tables du schéma `analytics`. Il ne lit ni RAW ni staging. Il s'ouvre avec Power BI Desktop, sous Windows.
+
+Le rapport est enregistré au format PBIP. Le modèle (`energy_dashboard.SemanticModel`, au format TMDL) et les pages (`energy_dashboard.Report`, au format PBIR) sont des fichiers texte, que Git compare ligne à ligne. Les données importées (`.pbi/cache.abf`) et les réglages locaux (`.pbi/localSettings.json`) ne sont pas versionnés. Après un clonage, le rapport s'ouvre donc sans données : **Accueil > Actualiser** les charge depuis l'entrepôt, qui doit être démarré. À la première connexion, Power BI demande le compte de l'entrepôt (`POSTGRES_USER` et `POSTGRES_PASSWORD` dans `.env`), puis l'accord pour une connexion non chiffrée. Il conserve ces identifiants sur le poste, jamais dans les fichiers du rapport.
+
+### Modèle
+
+| Table | Contenu | Relations |
+|---|---|---|
+| `fct_consommation` | Faits : un instant où la consommation est mesurée | `date` vers `dim_date` |
+| `fct_production` | Faits : un instant mesuré et une filière | `date` vers `dim_date`, `filiere` vers `dim_filiere` |
+| `dim_date` | Calendrier, marqué comme table de dates | – |
+| `dim_filiere` | Filières de production | – |
+
+Les trois relations sont de type plusieurs-à-un, avec un filtrage à sens unique : un filtre posé sur une dimension s'applique aux faits, jamais l'inverse. Les deux tables de faits ne sont pas reliées entre elles : un filtre sur la filière n'atteint pas `fct_consommation`.
+
+### Mesures
+
+Toutes les valeurs du rapport viennent de 13 mesures DAX, rangées dans la table de faits qu'elles lisent.
+
+| Mesure | Calcul |
+|---|---|
+| `Énergie consommée (TWh)` | Somme de `consommation_mwh`, divisée par 1 000 000. |
+| `Durée mesurée (h)` | Somme de `duree_h`. |
+| `Puissance moyenne (MW)` | Énergie consommée, en MWh, divisée par la durée mesurée. |
+| `Puissance maximale (MW)`, `Puissance minimale (MW)` | Plus grande et plus petite valeur de `consommation_mw`. |
+| `Intensité carbone (g/kWh)` | Moyenne de `taux_co2_g_par_kwh`, pondérée par la durée. |
+| `Prévision J-1 (MW)` | Moyenne de `prevision_j1_mw`, pondérée par la durée. |
+| `Écart absolu J-1 (MW)` | Moyenne, pondérée par la durée, de l'écart en valeur absolue entre la prévision J-1 et la consommation. |
+| `Écart relatif J-1` | Écart absolu divisé par la puissance moyenne. |
+| `Production (TWh)` | Somme de `production_mwh`, divisée par 1 000 000. |
+| `Production toutes filières (TWh)` | Production, sans tenir compte des filtres posés sur `dim_filiere`. |
+| `Part du nucléaire` | Production de la filière `nucleaire`, divisée par la production toutes filières. |
+| `Part des renouvelables` | Production des filières renouvelables (`est_renouvelable`), divisée par la production toutes filières. |
+
+### Pages
+
+| Page | Visuels | Analyses (§9.1) |
+|---|---|---|
+| Consommation | Segments de l'année et de la saison. Carte : énergie consommée, puissances moyenne, maximale et minimale. Puissance moyenne par jour. Énergie consommée par mois. Puissance moyenne par jour de la semaine et par tranche horaire, en carte de chaleur. | 1 et 2 |
+| Production et carbone | Segment de l'année. Carte : production, parts du nucléaire et des renouvelables, intensité carbone. Production par filière. Intensité carbone par jour. | 3, 4 et 6 |
+| Prévision | Segment de la nature des données, en sélection unique et réglé sur le temps réel. Segment de l'année. Carte : écarts absolu et relatif. Puissance réalisée et prévision J-1 par jour. | 5 |
+| Contrôles | Trois matrices des indicateurs par année. Page masquée, réservée à la vérification. | – |
+
+### Décisions
+
+- **Mode Import.** Power BI copie les tables analytics, soit environ 840 000 lignes de faits, dans son modèle en mémoire. Les visuels réagissent sans interroger PostgreSQL, et le rapport reste consultable quand l'entrepôt est arrêté. En contrepartie, il montre les données de la dernière actualisation (voir les limites). Le mode DirectQuery, lui, interrogerait l'entrepôt à chaque clic.
+- **Aucune transformation dans Power BI.** Power Query se contente de lire les quatre tables et de leur donner un nom court. Une colonne utile au rapport est ajoutée dans dbt, comme la tranche horaire (`tranche_horaire`, de 0 à 23) créée pour la carte de chaleur. Elle est ainsi définie à un seul endroit, testée par dbt, et identique pour tout outil qui lit l'entrepôt.
+- **Relations et calendrier maîtrisés.** La détection automatique des relations et l'option « Date/heure automatique » sont désactivées. La première peut créer des relations fausses. La seconde crée une table de dates cachée pour chaque colonne de date, en double de `dim_date`. Les trois relations sont donc créées à la main, et `dim_date` est marquée comme table de dates. Les noms des mois et des jours sont triés par leur numéro (`mois`, `jour_semaine`), et non par ordre alphabétique.
+- **Uniquement des mesures explicites.** Les colonnes numériques des faits sont masquées. Les colonnes numériques qui servent de catégories (`annee`, `mois`, `tranche_horaire`, etc.) ne sont jamais additionnées. Enfin, l'option « Décourager les mesures implicites » empêche de glisser une colonne dans les valeurs d'un visuel. Chaque nombre affiché vient ainsi d'une mesure documentée. Cette protection a été ajoutée après une erreur (voir la validation).
+- **Moyennes pondérées par la durée.** Une ligne représente une demi-heure (données consolidées et définitives) ou un quart d'heure (temps réel). Une moyenne simple donnerait autant de poids à un quart d'heure qu'à une demi-heure. La puissance moyenne est donc l'énergie divisée par la durée, et les autres moyennes sont pondérées par `duree_h`. L'erreur ne se verrait que sur une année qui mêle les deux durées. Au 01/12/2026, une moyenne simple donnerait 49 536 MW pour 2026, au lieu de 49 947 MW. Avant 2026, toutes les lignes durent une demi-heure, et les deux calculs coïncident.
+- **Parts calculées sur toutes les filières.** Le dénominateur des parts retire tout filtre posé sur `dim_filiere` (`REMOVEFILTERS`). Les parts restent donc des parts de la production totale quand l'utilisateur sélectionne une filière ou une catégorie. Sans cette précaution, le dénominateur ne compterait que les filières sélectionnées : avec la seule catégorie « Renouvelable », le rapport afficherait 100 % de renouvelables et 230,7 % de nucléaire.
+- **Intensité carbone publiée par la source.** L'intensité carbone est le `taux_co2` publié par RTE pour chaque instant, et non un calcul à partir de la production. Elle se trouve dans `fct_consommation`, qui n'est pas reliée à `dim_filiere` : sélectionner une filière ne la modifie pas. C'est voulu, car elle décrit l'ensemble du système électrique à cet instant.
+- **Prévision comparée au temps réel.** RTE établit la prévision J-1 la veille, en s'appuyant sur les données temps réel. Les données consolidées et définitives sont recalculées plus tard, et elles dépassent la prévision d'environ 2 % en moyenne (voir la validation). Comparer la prévision à ces données mêlerait l'erreur de prévision et la correction de consolidation. L'observation « comparable » demandée au §9 est donc le temps réel. La page Prévision s'ouvre sur cette nature, et son segment n'en autorise qu'une à la fois.
+- **Connexion locale non chiffrée.** Power BI joint l'entrepôt à l'adresse `127.0.0.1:5433`, comme le code Python. L'entrepôt n'active pas le chiffrement SSL : Power BI demande donc l'accord pour se connecter sans chiffrement. C'est acceptable ici, car le port n'est publié que sur `127.0.0.1` : les échanges ne quittent pas le poste.
+
+### Validation
+
+**Cohérence avec PostgreSQL (CA11).** La page Contrôles affiche les indicateurs par année. Ses valeurs sont identiques à celles calculées directement en SQL dans l'entrepôt :
+
+| Année | Énergie consommée (TWh) | Puissance moyenne (MW) | Puissance maximale (MW) | Puissance minimale (MW) | Intensité carbone (g/kWh) | Production (TWh) | Part du nucléaire | Part des renouvelables |
+|---|---|---|---|---|---|---|---|---|
+| 2022 | 450,11 | 51 388 | 86 978 | 30 845 | 52,4 | 443,28 | 62,9 % | 26,3 % |
+| 2023 | 435,53 | 49 723 | 83 757 | 29 798 | 29,7 | 492,52 | 65,0 % | 28,7 % |
+| 2024 | 440,04 | 50 101 | 85 370 | 30 348 | 19,0 | 537,60 | 67,3 % | 29,2 % |
+| 2025 | 443,83 | 50 671 | 87 713 | 30 311 | 17,3 | 545,79 | 68,3 % | 28,4 % |
+
+**Lecture des pages**, sur l'année 2024 :
+
+- **Production par filière.** Nucléaire 361,66 TWh, hydraulique 74,85, éolien 46,81, solaire 24,48, gaz 17,42, bioénergies 10,65, fioul 1,00 et charbon 0,72.
+- **Sélection d'une filière.** Un clic sur la barre de l'éolien ramène la production à 46,81 TWh. Les parts (67,3 % et 29,2 %) et l'intensité carbone (19,0 g/kWh) ne changent pas.
+- **Profil de consommation.** La carte de chaleur atteint son maximum le mardi de 12 h à 13 h (57 652 MW), et son minimum le dimanche de 5 h à 6 h (39 480 MW). En hiver, la consommation culmine à 19 h (69 391 MW le mardi), avec le chauffage et l'éclairage du soir. En été, elle culmine vers 13 h (51 085 MW). Dans les deux saisons, elle remonte à 23 h, quand les chauffe-eau se déclenchent en heures creuses.
+- **Intensité carbone.** Selon les jours, elle varie de 7,4 g/kWh (13 mai) à 55,6 g/kWh (28 février). Les jours les plus élevés sont en hiver.
+
+**Écart de prévision selon la nature des données**, au 01/12/2026 :
+
+| Nature | Période | Prévision J-1 par rapport au réalisé | Écart absolu | Écart relatif |
+|---|---|---|---|---|
+| Temps réel | 09/2026 à 12/2026 | +0,29 % | 671 MW | 1,40 % |
+| Consolidées | 01/2026 à 08/2026 | −2,32 % | 1 422 MW | 2,81 % |
+| Définitives | 11/2021 à 12/2025 | −1,85 % | 1 241 MW | 2,43 % |
+
+Face au temps réel, la prévision est presque sans biais. Face aux données consolidées et définitives, elle est environ 2 % trop basse. L'explication probable est une révision à la hausse de la consommation lors de la consolidation. Elle reste à vérifier (voir les limites).
+
+**Erreur corrigée.** Dans une première version, le graphique de l'intensité carbone recevait la colonne `annee` dans ses valeurs, au lieu de la date en axe. Power BI l'additionnait (« Somme de annee »), et le graphique n'avait pas d'axe des dates. La colonne a été remplacée par la date. Depuis, les colonnes numériques des dimensions ne sont plus résumées, et l'option « Décourager les mesures implicites » est activée.
+
+### Limites
+
+- **Actualisation manuelle.** Airflow met l'entrepôt à jour chaque matin, mais le rapport ne montre les nouvelles données qu'après un clic sur **Actualiser**. Une actualisation planifiée demanderait de publier le rapport sur le service Power BI et d'installer une passerelle de données locale.
+- **Compte de l'entrepôt.** Power BI se connecte avec le compte principal de l'entrepôt, qui peut tout modifier. Un rôle en lecture seule sur le schéma `analytics` suffirait, selon le principe du moindre privilège.
+- **Consultation locale.** Le rapport n'est pas publié : il se consulte sur le poste, avec Power BI Desktop, qui n'existe que sous Windows.
+- **Hypothèse de consolidation non vérifiée.** Quand `cons-def` couvrira septembre 2026, RAW contiendra les deux versions des mêmes instants : temps réel et consolidée. Leur comparaison mesurera directement la révision de consolidation.
+- **Granularité de l'évolution.** La consommation est présentée par jour et par mois. Le trimestre et l'intervalle de 15 ou 30 minutes ne sont pas représentés (§9.1, analyse 1).
