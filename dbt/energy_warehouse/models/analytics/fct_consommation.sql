@@ -2,6 +2,7 @@ select
     date_heure,
     date_locale as date,
     heure_locale as heure,
+    extract(hour from heure_locale)::int as tranche_horaire,
     nature,
     duree_h,
     consommation as consommation_mw,
