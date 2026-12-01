@@ -4,36 +4,36 @@
   "position": {
     "x": 1018.8177339901478,
     "y": 464.18719211822656,
-    "z": 3,
-    "height": 348.4729064039409,
-    "width": 364.43349753694582,
-    "tabOrder": 3
+    "z": 3000,
+    "height": 323.20197044334975,
+    "width": 726.20689655172407,
+    "tabOrder": 3000
   },
   "visual": {
     "visualType": "lineChart",
     "query": {
       "queryState": {
-        "Y": {
+        "Category": {
           "projections": [
             {
               "field": {
-                "Aggregation": {
+                "Column": {
                   "Expression": {
-                    "Column": {
-                      "Expression": {
-                        "SourceRef": {
-                          "Entity": "dim_date"
-                        }
-                      },
-                      "Property": "annee"
+                    "SourceRef": {
+                      "Entity": "dim_date"
                     }
                   },
-                  "Function": 0
+                  "Property": "date"
                 }
               },
-              "queryRef": "Sum(dim_date.annee)",
-              "nativeQueryRef": "Somme de annee"
-            },
+              "queryRef": "dim_date.date",
+              "nativeQueryRef": "date",
+              "active": true
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
             {
               "field": {
                 "Measure": {
@@ -55,21 +55,16 @@
         "sort": [
           {
             "field": {
-              "Aggregation": {
+              "Column": {
                 "Expression": {
-                  "Column": {
-                    "Expression": {
-                      "SourceRef": {
-                        "Entity": "dim_date"
-                      }
-                    },
-                    "Property": "annee"
+                  "SourceRef": {
+                    "Entity": "dim_date"
                   }
                 },
-                "Function": 0
+                "Property": "date"
               }
             },
-            "direction": "Descending"
+            "direction": "Ascending"
           }
         ],
         "isDefaultSort": true

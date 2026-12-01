@@ -1,6 +1,7 @@
 model Model
 	culture: fr-FR
 	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
 	sourceQueryCulture: en-US
 	valueFilterBehavior: independent
 	dataAccessOptions

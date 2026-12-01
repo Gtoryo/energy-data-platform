@@ -18,28 +18,28 @@ table dim_date
 		dataType: int64
 		formatString: 0
 		lineageTag: 241d62d9-5836-439f-9a19-0b668706aeda
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: annee
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
 	column trimestre
 		dataType: int64
 		formatString: 0
 		lineageTag: 7f99a8ba-d7fb-4991-bc8b-a48c1201bcab
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: trimestre
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
 	column mois
 		dataType: int64
 		formatString: 0
 		lineageTag: 1f4a5ca7-4c83-41b7-8c5a-2a77ccfe88f5
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: mois
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
 	column nom_mois
 		dataType: string
@@ -56,10 +56,10 @@ table dim_date
 		dataType: int64
 		formatString: 0
 		lineageTag: 7d7b9a50-de29-415f-b854-83b1a6c5c717
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: jour_semaine
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
 	column nom_jour
 		dataType: string

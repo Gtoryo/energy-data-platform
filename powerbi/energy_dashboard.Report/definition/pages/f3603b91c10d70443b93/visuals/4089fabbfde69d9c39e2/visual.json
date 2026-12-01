@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
   "name": "4089fabbfde69d9c39e2",
   "position": {
-    "x": 1517.5862068965516,
+    "x": 1528.2266009852217,
     "y": 307.24137931034483,
     "z": 4000,
     "height": 367.09359605911328,
-    "width": 384.38423645320194,
+    "width": 373.743842364532,
     "tabOrder": 4000
   },
   "visual": {
@@ -50,6 +50,23 @@
             }
           ]
         }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "dim_date"
+                  }
+                },
+                "Property": "nom_mois"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ]
       }
     },
     "drillFilterOtherVisuals": true
