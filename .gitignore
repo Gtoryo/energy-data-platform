@@ -5,6 +5,7 @@
 __pycache__/
 *.py[cod]
 .pytest_cache
+.ruff_cache
 
 # Secrets
 .env
@@ -21,3 +22,14 @@ data/
 .idea/
 Thumbs.db
 desktop.ini
+
+# Etude de l'API
+exploration/*.txt
+
+# dbt
+target/
+dbt_packages/
+
+# Power BI : données importées et réglages locaux
+**/.pbi/cache.abf
+**/.pbi/localSettings.json
