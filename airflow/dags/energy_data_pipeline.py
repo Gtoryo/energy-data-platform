@@ -39,6 +39,7 @@ with DAG(
     schedule=CronTriggerTimetable("0 6 * * *", timezone="Europe/Paris"),
     start_date=pendulum.datetime(2026, 11, 1, tz="Europe/Paris"),
     catchup=False,
+    max_active_runs=1,
     default_args={
         "retries": 2,
         "retry_delay": timedelta(minutes=5),
