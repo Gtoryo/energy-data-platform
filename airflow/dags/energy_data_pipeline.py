@@ -35,7 +35,7 @@ def alerter(context):
 
 
 with DAG(
-    dag_id="energy_data_pipeline",
+    dag_id="energy_pipeline",
     schedule=CronTriggerTimetable("0 6 * * *", timezone="Europe/Paris"),
     start_date=pendulum.datetime(2026, 11, 1, tz="Europe/Paris"),
     catchup=False,
