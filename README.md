@@ -1,5 +1,7 @@
 # Energy Data Platform
 
+[![CI](https://github.com/Gtoryo/energy-data-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/Gtoryo/energy-data-platform/actions/workflows/ci.yml)
+
 Plateforme de données sur l'électricité en France. Chaque jour, elle collecte les données éCO2mix publiées par RTE, les conserve dans un entrepôt PostgreSQL, les transforme avec dbt et les présente dans un tableau de bord Power BI.
 
 Le projet a été réalisé pour apprendre le métier de data engineer. Il couvre toute la chaîne : extraction depuis une API, chargement idempotent, modélisation en étoile, tests, orchestration, conteneurisation et restitution.
@@ -40,12 +42,15 @@ Tableau de bord : consommation, production et carbone, prévision
 | Apache Airflow | 3.4.0 | Orchestration |
 | Docker Compose | – | Démarrage de l'entrepôt et d'Airflow |
 | pytest, ruff | 9.2.0, 0.17.5 | Tests et contrôle du code Python |
+| GitHub Actions | – | Intégration continue |
 | Power BI Desktop | – | Tableau de bord |
 
 ## Organisation du dépôt
 
 ```text
-airflow/            image Airflow (Dockerfile) et DAG
+.github/workflows/  intégration continue (GitHub Actions)
+airflow/            image Airflow (Dockerfile), DAG et leurs tests
+ci/                 échantillon de RAW et script des tests des DAG, pour la CI
 database/init/      création de la couche RAW au premier démarrage
 dbt/                projet dbt energy_warehouse
 docs/               cahier des charges, étude de l'API, architecture, dictionnaire de données
@@ -212,6 +217,18 @@ pytest
 - 10 tests d'intégration, qui demandent que l'entrepôt soit démarré. Chacun travaille dans une transaction annulée à la fin, sans laisser de trace.
 
 Les 18 tests des données s'exécutent avec `dbt build`.
+
+Les 2 tests des DAG s'exécutent dans l'image d'Airflow, car Airflow ne s'installe pas sous Windows :
+
+```bash
+bash ci/tester_dags.sh
+```
+
+### Intégration continue
+
+À chaque pull request, et à chaque mise à jour de `main` ou de `develop`, GitHub Actions exécute deux contrôles (`.github/workflows/ci.yml`) :
+- **Python et dbt** : `ruff check .`, puis `pytest` sur une base PostgreSQL neuve, puis `dbt build` sur un échantillon de RAW (`ci/raw_echantillon.csv`) ;
+- **Import des DAG** : les tests des DAG, dans l'image d'Airflow.
 
 ### Arrêter, redémarrer, mettre à jour
 

@@ -1,6 +1,6 @@
 # Architecture de la plateforme
 
-Version 1.5 du 20/12/2026. Ce document décrit l'architecture technique de la plateforme et justifie les choix de conception. Il complète le cahier des charges (`docs/specifications.md`) et l'étude de l'API (`docs/api_study.md`).
+Version 1.6 du 20/12/2026. Ce document décrit l'architecture technique de la plateforme et justifie les choix de conception. Il complète le cahier des charges (`docs/specifications.md`) et l'étude de l'API (`docs/api_study.md`).
 
 ## Vue d'ensemble
 
@@ -13,6 +13,7 @@ La plateforme suit une approche **ELT** : les données sont extraites de la sour
 | Transformation | dbt | Construit les couches staging et analytics à partir de RAW. |
 | Orchestration | Airflow | Planifie et enchaîne les traitements. |
 | Restitution | Power BI | Tableau de bord : consommation, production, intensité carbone et prévisions. |
+| Intégration continue | GitHub Actions | Vérifie chaque modification du code avant sa fusion. |
 
 L'entrepôt PostgreSQL comporte un schéma par couche :
 
@@ -280,7 +281,6 @@ Essais réalisés le 22/11/2026 :
 - **Relecture partielle de `tr`.** Le cahier des charges proposait de relire chaque jour tout le jeu temps réel (§11.1). Le DAG n'en relit que le mois précédent et le mois en cours. Le 22/11/2026, `tr` couvrait du 01/09 au 23/11 (prévisions du lendemain comprises) : septembre n'était donc plus relu. Ses éventuelles corrections ont été remplacées par la version consolidée le 17/12/2026, quand `cons-def` a couvert ce mois. Une amélioration possible serait de relire `tr` de sa première à sa dernière date publiée, sur le modèle de `--recent`.
 - **Mois précédent publié en consolidé.** Un mois consolidé quitte le jeu temps réel de l'API : le 20/12/2026, `cons-def` s'arrêtait au 31/10 et `tr` commençait le 01/11. Si RTE publiait un jour le mois précédent en consolidé avant la fin du mois en cours, `load_raw_tr` demanderait un mois absent de `tr`. Le garde-fou des fenêtres vides le ferait échouer chaque matin jusqu'à la fin du mois, et l'entrepôt ne serait plus reconstruit. La relecture de `tr` de sa première à sa dernière date publiée lèverait aussi cette limite.
 - **Exécution locale.** Le pipeline ne tourne que lorsque le poste et Docker Desktop sont allumés.
-- **DAG non couverts par pytest.** Une erreur dans un fichier de DAG n'apparaît que dans l'interface d'Airflow. Un test d'import des DAG demanderait d'installer Airflow dans l'environnement de test.
 - **Contrat de données.** Le contrôle des données reçues se limite aux garde-fous du chargement (fenêtre vide, clé typée). Un champ renommé par la source ne ferait pas échouer le pipeline : la mesure correspondante deviendrait vide en staging (risque « évolution du schéma API », §16).
 
 ## Restitution (Power BI)
@@ -380,3 +380,45 @@ Face au temps réel, la prévision est presque sans biais. Face aux données con
 - **Compte de l'entrepôt.** Power BI se connecte avec le compte principal de l'entrepôt, qui peut tout modifier. Un rôle en lecture seule sur le schéma `analytics` suffirait, selon le principe du moindre privilège.
 - **Consultation locale.** Le rapport n'est pas publié : il se consulte sur le poste, avec Power BI Desktop, qui n'existe que sous Windows.
 - **Granularité de l'évolution.** La consommation est présentée par jour et par mois. Le trimestre et l'intervalle de 15 ou 30 minutes ne sont pas représentés (§9.1, analyse 1).
+
+## Intégration continue
+
+### Rôle
+
+Chaque modification du code est vérifiée automatiquement, avant d'entrer dans `develop` ou dans `main`. Le workflow `.github/workflows/ci.yml` s'exécute sur GitHub Actions à chaque pull request, et à chaque mise à jour de `main` ou de `develop`.
+
+### Contrôles
+
+| Contrôle | Étapes |
+|---|---|
+| Python et dbt | `ruff check .`, création de RAW par `database/init/01_raw.sql`, `pytest`, chargement de l'échantillon, `dbt build` |
+| Import des DAG | `ci/tester_dags.sh` : les tests de `airflow/tests`, dans l'image `apache/airflow:3.4.0-python3.11` |
+
+Les deux contrôles s'exécutent en parallèle, chacun sur une machine neuve. Le premier démarre un service `postgres:18.7`, la version de l'entrepôt.
+
+### Décisions
+
+- **Un échantillon plutôt que l'API.** `dbt build` s'exécute sur 288 enregistrements de RAW, extraits de l'entrepôt dans `ci/raw_echantillon.csv` : les deux jours de changement d'heure de 2025 du jeu consolidé, dont 4 enregistrements fantômes le 30/03, et le premier jour du temps réel. Appeler l'API rendrait la CI lente, et dépendante de la disponibilité de RTE : une pull request pourrait échouer sans que le code soit en cause.
+- **Une base neuve à chaque exécution.** Le service PostgreSQL démarre avant la récupération du code : il ne peut pas exécuter `database/init` comme le fait Docker Compose. Le workflow lance donc lui-même `01_raw.sql` avec `psql`.
+- **Les DAG testés dans l'image d'Airflow.** Airflow ne s'installe pas sous Windows, et l'ajouter à `requirements-dev.txt` alourdirait l'environnement de développement. Les tests des DAG s'exécutent donc dans l'image de base du projet, avec la version d'Airflow de la production, sur le poste comme dans la CI.
+- **Des identifiants en clair.** Le mot de passe `ci` protège une base jetable, détruite à la fin du contrôle, qui ne contient que des données publiques. Ce n'est pas un secret.
+- **Droits minimaux.** Le workflow ne peut que lire le dépôt (`permissions: contents: read`), et chaque contrôle est arrêté au bout de 15 minutes.
+
+### Validation
+
+Essais du 20/12/2026, dans le dépôt du projet, sur des pull requests d'essai fermées sans fusion :
+
+| Essai | Résultat |
+|---|---|
+| Le workflow, sans modification du code | Les deux contrôles réussissent, en 53 secondes : 44 pour Python et dbt, 39 pour l'import des DAG. `pytest` : 30 tests réussis ; `dbt build` : `PASS=24`. |
+| Durée des instants inversée dans `stg_eco2mix_instants` | Python et dbt échoue à `dbt build` : `assert_jours_de_24_heures_au_plus` trouve un jour de plus de 24 heures. L'import des DAG réussit. |
+| DAG `energy_data_pipeline` renommé | L'import des DAG échoue : `test_dags_attendus` trouve `energy_pipeline` au lieu de `energy_data_pipeline`. Python et dbt réussit. |
+| Pull request en échec, sans règle de protection | GitHub la déclare fusionnable (`MERGEABLE`), malgré le contrôle en échec. |
+| Push direct vers une branche protégée par un ruleset (pull request et deux contrôles exigés) | Refusé par GitHub : `GH013: Repository rule violations found`. |
+
+### Limites
+
+- **Un échantillon de trois jours.** Un défaut qui n'apparaît que sur l'historique complet, comme un doublon rare ou un volume trop grand, passe la CI. Les tests de dbt s'exécutent aussi chaque matin, sur tout l'entrepôt, dans le DAG.
+- **Le chargement des DAG, pas leurs tâches.** La CI vérifie que les DAG se chargent, pas que leurs tâches réussissent : une commande fausse dans un `bash_command` ne se voit qu'à l'exécution.
+- **Power BI non vérifié.** Le rapport n'est pas contrôlé : Power BI Desktop est une application graphique, qui n'existe que sous Windows.
+- **Des contrôles qui signalent, sans bloquer.** Sans règle de protection de branche qui les exige, une pull request en échec reste fusionnable (voir « Validation »).
