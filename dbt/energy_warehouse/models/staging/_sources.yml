@@ -5,5 +5,12 @@ sources:
     tables:
       - name: eco2mix_national
         description: "Un enregistrement de la source, dans sa dernière version reçue."
+        loaded_at_field: "(payload ->> 'date_heure')::timestamptz"
+        freshness:
+          warn_after: {count: 1, period: day}
+          error_after: {count: 2, period: day}
+          filter: >-
+            jeu = 'eco2mix-national-tr'
+            and payload ->> 'consommation' is not null
       - name: lots_ingestion
         description: "Carnet des chargements : un lot par jeu et par fenêtre."
