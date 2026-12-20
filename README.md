@@ -116,18 +116,18 @@ pip install -r requirements-dev.txt
 
 ### 4. Charger l'historique
 
-Le pipeline quotidien ne relit que les mois récents. L'historique se charge donc une fois, à la main :
+Le pipeline quotidien ne relit que les mois récents. L'historique se charge donc une fois, à la main. Au 20/12/2026, les commandes sont les suivantes :
 
 ```bash
-python ingestion/src/pipeline.py eco2mix-national-cons-def 2021-11 2026-08
-python ingestion/src/pipeline.py eco2mix-national-tr 2026-09 2026-12
+python ingestion/src/pipeline.py eco2mix-national-cons-def 2021-11 2026-10
+python ingestion/src/pipeline.py eco2mix-national-tr 2026-11 2026-12
 ```
 
-Les deux jeux de données se chargent sur des périodes différentes :
-- **`eco2mix-national-cons-def`** contient les données consolidées et définitives. On le charge de novembre 2021 au dernier mois consolidé publié (août 2026, au 01/12/2026).
-- **`eco2mix-national-tr`** contient les données temps réel. On le charge du mois suivant jusqu'au mois en cours.
+Les deux jeux de données se partagent la période :
+- **`eco2mix-national-cons-def`** contient les données consolidées et définitives. On le charge de novembre 2021 au dernier mois consolidé publié (octobre 2026, au 20/12/2026).
+- **`eco2mix-national-tr`** contient les données temps réel, à partir du mois qui suit le dernier mois consolidé : un mois consolidé quitte le jeu temps réel. On le charge de ce mois jusqu'au mois en cours.
 
-Le chargement dure environ 5 minutes, à raison d'un lot par mois. Un mois pas encore publié fait échouer son lot avec le message `Aucune ligne reçue pour cette fenêtre`. Les mois précédents restent chargés : il suffit de corriger la période et de relancer la commande.
+Adaptez les deux périodes à la date du jour. Le chargement dure environ 5 minutes, à raison d'un lot par mois. Un mois absent du jeu demandé fait échouer son lot avec le message `Aucune ligne reçue pour cette fenêtre` : soit il n'est pas encore publié, soit il est déjà passé du temps réel au consolidé. Les mois précédents restent chargés : corrigez la période, puis relancez la commande.
 
 ### 5. Construire l'entrepôt
 
@@ -163,13 +163,13 @@ Chaque jour à 6 h, heure de Paris, le DAG `energy_data_pipeline` lance trois t�
 2. **`load_raw_cons_def`** relit, en même temps, les 12 derniers mois publiés du jeu consolidé.
 3. **`dbt_build`** reconstruit ensuite l'entrepôt et exécute les tests, seulement si les deux chargements ont réussi.
 
-Une exécution dure une à deux minutes. Si le poste est éteint à 6 h, elle est lancée une seule fois, au démarrage suivant.
+Une exécution dure une à deux minutes. Si le poste est éteint à 6 h, elle est lancée au démarrage suivant, sans rattraper les jours manqués. Après un arrêt de plusieurs jours, Airflow peut en lancer deux : la première exécution manquée, puis la plus récente. Elles s'exécutent l'une après l'autre, jamais en même temps.
 
 Les services redémarrent seuls avec Docker Desktop. Pour cela, Docker Desktop doit démarrer à l'ouverture de la session Windows (réglage **Start Docker Desktop when you sign in**).
 
 ### Surveiller
 
-**Dans Airflow**, la vue **Grid** du DAG montre chaque exécution et chaque tâche. Une tâche en échec est relancée deux fois, à 5 minutes d'intervalle. Après le dernier échec, elle passe en rouge et son journal contient une ligne `ALERTE`.
+**Dans Airflow**, la grille de la page du DAG montre chaque exécution et chaque tâche. Une tâche en échec est relancée deux fois, à 5 minutes d'intervalle. Après le dernier échec, elle passe en rouge et son journal contient une ligne `ALERTE`.
 
 **Le carnet des lots** enregistre chaque chargement d'un mois, avec son statut et ses volumes :
 
@@ -183,18 +183,18 @@ Le statut `en_cours` signale un chargement interrompu. Un lot en `echec` porte l
 
 1. Lisez le journal de la dernière tentative pour trouver la cause.
 2. Corrigez-la. Par exemple, si l'entrepôt était arrêté, redémarrez-le avec `docker compose start postgres`.
-3. Dans Airflow, ouvrez l'exécution en échec et cliquez sur **Clear Run**. Ses tâches repartent dans la même exécution.
+3. Dans Airflow, ouvrez l'exécution en échec. Cliquez sur le bouton à la flèche en cercle, en haut à droite (raccourci Maj+C), puis sur **Confirm** dans la fenêtre **Clear Dag Run**. Ses tâches repartent dans la même exécution.
 
 Relancer est sans danger, car le chargement est idempotent : une ligne déjà chargée n'est réécrite que si la source l'a modifiée. En ligne de commande, `airflow tasks clear` sans dates réinitialise toutes les exécutions : préférez l'interface.
 
 ### Charger une période à la main
 
 ```bash
-python ingestion/src/pipeline.py eco2mix-national-tr 2026-10 2026-11
+python ingestion/src/pipeline.py eco2mix-national-cons-def 2025-01 2025-03
 python ingestion/src/pipeline.py eco2mix-national-cons-def --recent 12
 ```
 
-Une période s'écrit sous la forme `AAAA-MM AAAA-MM`, du premier au dernier mois inclus. L'option `--recent N` relit les N derniers mois publiés du jeu. Reconstruisez ensuite l'entrepôt avec `dbt build`, ou attendez l'exécution du lendemain.
+Une période s'écrit sous la forme `AAAA-MM AAAA-MM`, du premier au dernier mois inclus. Chacun de ses mois doit être publié dans le jeu demandé (voir l'étape 4 de l'installation). L'option `--recent N` relit les N derniers mois publiés du jeu. Reconstruisez ensuite l'entrepôt avec `dbt build`, ou attendez l'exécution du lendemain.
 
 ### Actualiser le tableau de bord
 
