@@ -69,5 +69,11 @@ with DAG(
         bash_command="/opt/venvs/dbt/bin/dbt build",
         cwd="/opt/project/dbt/energy_warehouse",
     )
+    dbt_source_freshness = BashOperator(
+        task_id="dbt_source_freshness",
+        bash_command="/opt/venvs/dbt/bin/dbt source freshness",
+        cwd="/opt/project/dbt/energy_warehouse",
+        retries=0,
+    )
 
-    [load_raw_tr, load_raw_cons_def] >> dbt_build
+    [load_raw_tr, load_raw_cons_def] >> dbt_build >> dbt_source_freshness
