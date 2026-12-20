@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  python-dbt:
+    name: Python et dbt
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18.7
+        env:
+          POSTGRES_DB: energy_warehouse
+          POSTGRES_USER: edp
+          POSTGRES_PASSWORD: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: energy_warehouse
+      POSTGRES_USER: edp
+      POSTGRES_PASSWORD: ci
+      PGHOST: 127.0.0.1
+      PGDATABASE: energy_warehouse
+      PGUSER: edp
+      PGPASSWORD: ci
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+            dbt/requirements.txt
+
+      - name: Installer les dépendances
+        run: pip install -r requirements-dev.txt
+
+      - name: Contrôler le code (ruff)
+        run: ruff check .
+
+      - name: Créer la couche RAW
+        run: psql -v ON_ERROR_STOP=1 -f database/init/01_raw.sql
+
+      - name: Lancer les tests Python (pytest)
+        run: pytest
+
+      - name: Charger l'échantillon de RAW
+        run: psql -v ON_ERROR_STOP=1 -f ci/charger_echantillon.sql
+
+      - name: Construire et tester l'entrepôt (dbt build)
+        working-directory: dbt/energy_warehouse
+        run: dbt build
+
+  dags:
+    name: Import des DAG
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Charger les DAG dans l'image d'Airflow
+        run: bash ci/tester_dags.sh
