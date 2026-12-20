@@ -137,7 +137,7 @@ dbt build
 cd ../..
 ```
 
-Résultat attendu : `PASS=24`, soit 6 tables et vues construites et 18 tests réussis.
+Résultat attendu : `PASS=25`, soit 6 tables et vues construites et 19 tests réussis.
 
 ### 6. Activer le pipeline quotidien
 
@@ -158,10 +158,11 @@ Le rapport compte trois pages : Consommation, Production et carbone, et Prévisi
 
 ### Pipeline quotidien
 
-Chaque jour à 6 h, heure de Paris, le DAG `energy_data_pipeline` lance trois tâches :
+Chaque jour à 6 h, heure de Paris, le DAG `energy_data_pipeline` lance quatre tâches :
 1. **`load_raw_tr`** relit le mois précédent et le mois en cours du jeu temps réel.
 2. **`load_raw_cons_def`** relit, en même temps, les 12 derniers mois publiés du jeu consolidé.
 3. **`dbt_build`** reconstruit ensuite l'entrepôt et exécute les tests, seulement si les deux chargements ont réussi.
+4. **`dbt_source_freshness`** vérifie enfin l'âge de la dernière mesure temps réel : un avertissement au-delà d'un jour, un échec au-delà de deux.
 
 Une exécution dure une à deux minutes. Si le poste est éteint à 6 h, elle est lancée au démarrage suivant, sans rattraper les jours manqués. Après un arrêt de plusieurs jours, Airflow peut en lancer deux : la première exécution manquée, puis la plus récente. Elles s'exécutent l'une après l'autre, jamais en même temps.
 
@@ -169,7 +170,7 @@ Les services redémarrent seuls avec Docker Desktop. Pour cela, Docker Desktop d
 
 ### Surveiller
 
-**Dans Airflow**, la grille de la page du DAG montre chaque exécution et chaque tâche. Une tâche en échec est relancée deux fois, à 5 minutes d'intervalle. Après le dernier échec, elle passe en rouge et son journal contient une ligne `ALERTE`.
+**Dans Airflow**, la grille de la page du DAG montre chaque exécution et chaque tâche. Une tâche en échec est relancée deux fois, à 5 minutes d'intervalle, sauf `dbt_source_freshness`. Après le dernier échec, elle passe en rouge et son journal contient une ligne `ALERTE`.
 
 **Le carnet des lots** enregistre chaque chargement d'un mois, avec son statut et ses volumes :
 
@@ -178,6 +179,16 @@ docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB
 ```
 
 Le statut `en_cours` signale un chargement interrompu. Un lot en `echec` porte le message de l'erreur dans la colonne `message_erreur`.
+
+**La fraîcheur des données** dit si l'entrepôt est à jour, même quand le DAG est en pause ou qu'Airflow est arrêté :
+
+```bash
+cd dbt/energy_warehouse
+dbt source freshness
+cd ../..
+```
+
+`PASS` : la dernière mesure temps réel a moins d'un jour. `WARN` : plus d'un jour, un chargement a manqué ou n'a rien apporté de neuf. `ERROR STALE` : plus de deux jours.
 
 ### Réparer un échec
 
@@ -211,7 +222,7 @@ pytest
 - 20 tests unitaires ;
 - 10 tests d'intégration, qui demandent que l'entrepôt soit démarré. Chacun travaille dans une transaction annulée à la fin, sans laisser de trace.
 
-Les 18 tests des données s'exécutent avec `dbt build`.
+Les 19 tests des données s'exécutent avec `dbt build`.
 
 ### Arrêter, redémarrer, mettre à jour
 
