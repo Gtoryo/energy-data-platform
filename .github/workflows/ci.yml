@@ -57,6 +57,9 @@ jobs:
       - name: Contrôler le code (ruff)
         run: ruff check .
 
+      - name: Contrôler la mise en forme (ruff)
+        run: ruff format --check .
+
       - name: Créer la couche RAW
         run: psql -v ON_ERROR_STOP=1 -f database/init/01_raw.sql
 
